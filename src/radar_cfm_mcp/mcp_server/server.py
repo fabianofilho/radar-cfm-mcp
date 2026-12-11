@@ -32,7 +32,7 @@ ICONE = [
     Icon(
         src="data:image/svg+xml;base64,"
         + base64.b64encode((Path(__file__).parent / "icone.svg").read_bytes()).decode(),
-        mimeType="image/svg+xml",
+        mime_type="image/svg+xml",
         sizes=["any"],
     )
 ]
@@ -222,7 +222,11 @@ def main() -> None:
     # Parada: sem este prazo o uvicorn espera as conexões SSE do claude.ai fecharem e o
     # serviço só saía no SIGKILL do systemd (90 s padrão, 15 s desde 25/10/2026).
     # Cinco segundos bastam para terminar a requisição em curso.
-    uvicorn.run(app, host=config.http_host, port=config.http_porta, log_level="warning",
+    uvicorn.run(
+        app,
+        host=config.http_host,
+        port=config.http_porta,
+        log_level="warning",
         timeout_graceful_shutdown=5,
     )
 
