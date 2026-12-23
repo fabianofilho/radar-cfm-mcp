@@ -5,6 +5,11 @@ projeto segue versionamento semântico.
 
 ## [Não publicado]
 
+### Corrigido
+
+- A coleta tenta de novo (após 5, 15 e 45 s) quando o portal corta a conexão ou responde
+  5xx. Antes, uma única falha entre as 246 páginas perdia a varredura inteira.
+
 ### Alterado
 
 - Connector público movido para `https://mcp.iamed.cc/cfm/mcp` (25/10/2026): o Tailscale
