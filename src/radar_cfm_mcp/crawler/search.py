@@ -31,6 +31,9 @@ BASE_VISUALIZAR = "https://sistemas.cfm.org.br/normas/visualizar"
 # precisa haver como descobrir o que e e falar com quem mantem.
 USER_AGENT = "radar-cfm-mcp/0.1 (+https://github.com/fabianofilho/radar-cfm-mcp)"
 POR_PAGINA = 10
+# Espera, em segundos, antes de cada nova tentativa. Uma varredura são 246 páginas:
+# sem isso, uma única conexão cortada pelo portal joga a coleta inteira fora.
+ESPERAS_TENTATIVA = (5.0, 15.0, 45.0)
 
 _RESULTADO = re.compile(r"let\s+resultadoBuscaJson\s*=\s*(\{.*?\});\s*\n", re.DOTALL)
 
@@ -134,7 +137,9 @@ class CrawlerCFM:
         *,
         delay_segundos: float = 2.0,
         client: httpx.AsyncClient | None = None,
+        esperas: tuple[float, ...] = ESPERAS_TENTATIVA,
     ) -> None:
+        self._esperas = esperas
         self._delay = delay_segundos
         self._client = client
         self._client_proprio = client is None
@@ -153,10 +158,9 @@ class CrawlerCFM:
 
     async def pagina(self, numero_pagina: int) -> tuple[list[Resolucao], int]:
         """Uma página de resultados (10 itens)."""
-        resposta = await self._exigir_client().get(
+        resposta = await self._obter(
             BASE_BUSCA, params={"tipo[0]": "R", "uf": "BR", "pagina": numero_pagina}
         )
-        resposta.raise_for_status()
         return parse_pagina(resposta.text)
 
     async def varrer(self, *, max_paginas: int | None = None) -> list[Resolucao]:
@@ -183,9 +187,29 @@ class CrawlerCFM:
     async def baixar_pdf(self, resolucao: Resolucao) -> bytes:
         """Baixa o PDF da resolução."""
         await asyncio.sleep(self._delay)
-        resposta = await self._exigir_client().get(resolucao.url_pdf)
-        resposta.raise_for_status()
+        resposta = await self._obter(resolucao.url_pdf)
         return resposta.content
+
+    async def _obter(self, url: str, params: dict[str, str | int] | None = None) -> httpx.Response:
+        """GET que tenta de novo em falha de rede ou erro 5xx, e só nesses casos.
+
+        Erro 4xx não passa com insistência, então sobe na primeira. Esgotadas as
+        esperas, a última falha sobe como veio.
+        """
+        for espera in self._esperas:
+            try:
+                resposta = await self._exigir_client().get(url, params=params)
+                if resposta.status_code < 500:
+                    resposta.raise_for_status()
+                    return resposta
+                motivo = f"HTTP {resposta.status_code}"
+            except httpx.TransportError as erro:
+                motivo = type(erro).__name__
+            logger.warning("CFM: %s em %s, nova tentativa em %.0fs", motivo, url, espera)
+            await asyncio.sleep(espera)
+        resposta = await self._exigir_client().get(url, params=params)
+        resposta.raise_for_status()
+        return resposta
 
     def _exigir_client(self) -> httpx.AsyncClient:
         if self._client is None:

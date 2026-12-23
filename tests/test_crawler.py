@@ -83,3 +83,37 @@ def test_cache_nao_rebaixa(tmp_path: object) -> None:
     cache.gravar(url, b"%PDF-1.4 conteudo")
     assert cache.tem(url) is True
     assert cache.ler(url) == b"%PDF-1.4 conteudo"
+
+
+@respx.mock
+async def test_conexao_cortada_no_meio_da_varredura_tenta_de_novo() -> None:
+    """Aconteceu em 23/12/2026: o portal cortou a conexão depois da página 37 de 246."""
+    rota = respx.get(url__startswith=BASE_BUSCA).mock(
+        side_effect=[
+            httpx.RemoteProtocolError("Server disconnected"),
+            httpx.Response(502),
+            httpx.Response(200, text="ok"),
+        ]
+    )
+    async with CrawlerCFM(delay_segundos=0, esperas=(0, 0, 0)) as crawler:
+        resposta = await crawler._obter(BASE_BUSCA)
+    assert resposta.text == "ok"
+    assert rota.call_count == 3
+
+
+@respx.mock
+async def test_falha_que_persiste_sobe() -> None:
+    rota = respx.get(url__startswith=BASE_BUSCA).mock(side_effect=httpx.ConnectError("fora"))
+    async with CrawlerCFM(delay_segundos=0, esperas=(0, 0)) as crawler:
+        with pytest.raises(httpx.ConnectError):
+            await crawler.pagina(1)
+    assert rota.call_count == 3
+
+
+@respx.mock
+async def test_erro_4xx_nao_insiste() -> None:
+    rota = respx.get(url__startswith=BASE_BUSCA).mock(return_value=httpx.Response(404))
+    async with CrawlerCFM(delay_segundos=0, esperas=(0, 0)) as crawler:
+        with pytest.raises(httpx.HTTPStatusError):
+            await crawler.pagina(1)
+    assert rota.call_count == 1
