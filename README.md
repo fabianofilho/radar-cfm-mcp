@@ -125,6 +125,20 @@ na ementa ou no texto; o filtro é aplicado antes do limite. A resposta traz `to
 texto, e as resoluções sem data ficam de fora, então total zero com muitas sem data
 quer dizer "não sei", não "nada foi publicado".
 
+## Cartões (MCP Apps)
+
+Nos clientes que desenham MCP Apps, as duas ferramentas abrem um cartão no lugar do texto cru:
+`consultar_resolucao_cfm` mostra um cartão por resolução, com número, ano, ementa, situação
+(revogada, suspensa ou vigente, nessa ordem) e o link oficial, e `monitorar_novas_resolucoes` mostra
+a lista das mais recentes. O cartão só repete o que a resposta já diz e termina com a frase de
+conferir o texto oficial no portal do CFM. A resposta das ferramentas continua completa em texto,
+então um cliente que não desenha cartão (como a tela do Claude Code no celular) perde só o desenho.
+
+Os recursos são `ui://radar-cfm-mcp/consulta` e `ui://radar-cfm-mcp/monitor`. Cada um é um HTML
+único, montado em memória a partir de `src/radar_cfm_mcp/mcp_server/widgets/` (estilo, marca, ponte
+com o host e o script do cartão), sem build e sem nada buscado de fora, porque o sandbox do host
+não deixa.
+
 ## Como a fonte funciona
 
 O portal de busca de normas renderiza os resultados no navegador a partir de uma variável

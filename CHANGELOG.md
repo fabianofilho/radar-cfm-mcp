@@ -5,6 +5,16 @@ projeto segue versionamento semântico.
 
 ## [Não publicado]
 
+### Adicionado
+
+- Cartões MCP App nas duas ferramentas, para os clientes que desenham: `consultar_resolucao_cfm`
+  mostra um cartão por resolução (número, ano, ementa, situação revogada, suspensa ou vigente,
+  link oficial) e `monitorar_novas_resolucoes` mostra a lista das mais recentes. Os recursos são
+  `ui://radar-cfm-mcp/consulta` e `ui://radar-cfm-mcp/monitor`, em HTML único
+  (`text/html;profile=mcp-app`), e cada cartão traz a frase de conferir o texto oficial no portal do CFM.
+  A resposta das ferramentas não mudou: o texto continua completo para quem não desenha cartão.
+  O handshake passa a anunciar `resources`.
+
 ### Corrigido
 
 - A coleta tenta de novo (após 5, 15 e 45 s) quando o portal corta a conexão ou responde

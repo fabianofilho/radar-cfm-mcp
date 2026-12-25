@@ -1,0 +1,108 @@
+"""Os dois cartões (MCP Apps): recurso ui://, ligação com a ferramenta e texto intacto."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from mcp import Client
+
+from radar_cfm_mcp.mcp_server import server
+from radar_cfm_mcp.mcp_server.capacidades import esconder_o_que_nao_existe
+from radar_cfm_mcp.mcp_server.widgets import (
+    CONSULTA,
+    LIMITE_BYTES,
+    MIME_WIDGET,
+    MONITOR,
+    html_do_widget,
+)
+
+from .amostra_widgets import montar_base
+
+CARTOES = {"consultar_resolucao_cfm": CONSULTA, "monitorar_novas_resolucoes": MONITOR}
+
+
+@pytest.fixture
+def base(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    caminho = montar_base(tmp_path)
+    monkeypatch.setenv("DUCKDB_PATH", caminho)
+    return caminho
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _handshake_como_no_main() -> None:
+    esconder_o_que_nao_existe(server.mcp)
+
+
+@pytest.mark.parametrize("widget", [CONSULTA, MONITOR])
+def test_html_e_um_arquivo_so_sem_nada_de_fora(widget: Any) -> None:
+    html = html_do_widget(widget)
+    assert len(html.encode()) < LIMITE_BYTES
+    assert "/*__" not in html and "__TITULO__" not in html, "sobrou marcador do montador"
+    assert "Confira sempre o texto oficial no portal do CFM" in html
+    # O sandbox não deixa buscar nada fora: nem script, nem estilo, nem imagem por endereço.
+    assert not re.search(r"""(?:src|href)\s*=\s*["']https?:""", html)
+    assert not re.search(r"<(?:script|link)[^>]+(?:src|href)\s*=", html)
+    assert "data:image/png;base64," in html, "o símbolo da marca vai embutido"
+    # O script não pode fechar a própria tag nem abrir comentário dentro do bloco.
+    script = html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+    assert "</script" not in script.lower() and "<!--" not in script
+
+
+def test_texto_do_cartao_so_entra_como_texto() -> None:
+    """Nada do que o servidor manda pode virar HTML: sem innerHTML nem markup escrito."""
+    for widget in (CONSULTA, MONITOR):
+        script = html_do_widget(widget).split("<script>", 1)[1]
+        assert "innerHTML" not in script and "outerHTML" not in script
+        assert "insertAdjacentHTML" not in script and "document.write" not in script
+
+
+def test_vigente_nunca_aparece_com_suspensao_marcada() -> None:
+    """A ordem da situação é revogada, suspensa, vigente: o cartão não pode inverter isso."""
+    script = html_do_widget(CONSULTA)
+    ordem = [script.index(t) for t in ("'Revogada'", "r.suspensa", "'Vigente'")]
+    assert ordem == sorted(ordem)
+
+
+async def test_recursos_e_ferramentas_apontam_um_para_o_outro(base: str) -> None:
+    async with Client(server.mcp) as cliente:
+        recursos = {str(r.uri): r for r in (await cliente.list_resources()).resources}
+        assert set(recursos) == {CONSULTA.uri, MONITOR.uri}
+        assert {r.mime_type for r in recursos.values()} == {MIME_WIDGET}
+        ferramentas = {t.name: t for t in (await cliente.list_tools()).tools}
+        for nome, widget in CARTOES.items():
+            meta = ferramentas[nome].meta or {}
+            assert meta["ui"]["resourceUri"] == widget.uri
+            assert meta["ui/resourceUri"] == widget.uri
+        conteudo = (await cliente.read_resource(CONSULTA.uri)).contents[0]
+        assert conteudo.mime_type == MIME_WIDGET
+        assert conteudo.text == html_do_widget(CONSULTA)
+
+
+async def test_handshake_anuncia_recursos_mas_nao_prompts(base: str) -> None:
+    async with Client(server.mcp) as cliente:
+        capacidades = cliente.server_capabilities
+        assert capacidades.resources is not None
+        assert capacidades.prompts is None
+
+
+async def test_ferramenta_continua_devolvendo_o_texto_completo(base: str) -> None:
+    """Cliente que não desenha cartão (a tela do Claude Code no iPhone) lê só o texto."""
+    async with Client(server.mcp) as cliente:
+        resposta = await cliente.call_tool(
+            "consultar_resolucao_cfm", {"tema": "telemedicina", "apenas_vigentes": False}
+        )
+        dado = json.loads(resposta.content[0].text)
+        assert dado == resposta.structured_content
+        por_id = {r["identificador"]: r for r in dado["resultados"]}
+        assert por_id["1643/2002"]["vigente"] is False
+        assert por_id["2299/2021"]["suspensa"] is True and por_id["2299/2021"]["vigente"] is True
+        assert por_id["2314/2022"]["url_origem"].startswith("https://sistemas.cfm.org.br/")
+
+        resposta = await cliente.call_tool("monitorar_novas_resolucoes", {"dias": 60})
+        dado = json.loads(resposta.content[0].text)
+        assert dado == resposta.structured_content
+        assert dado["sem_data_publicacao"] == 1
