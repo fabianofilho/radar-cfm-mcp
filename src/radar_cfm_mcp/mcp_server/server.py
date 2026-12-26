@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from mcp.server.mcpserver import MCPServer
-from mcp.types import Icon
+from mcp.types import Icon, ToolAnnotations
 from pydantic import Field
 
 from radar_cfm_mcp.config import Config, carregar_config
@@ -54,6 +54,16 @@ def _meta_do_cartao(widget: Widget) -> dict[str, Any]:
     return {"ui": {"resourceUri": widget.uri}, "ui/resourceUri": widget.uri}
 
 
+# As ferramentas só consultam a base local e não mudam nada. O diretório de conectores do
+# Claude exige título e esta marca em toda ferramenta.
+_SOMENTE_LEITURA = ToolAnnotations(
+    read_only_hint=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=False,
+)
+
+
 @mcp.resource(
     CONSULTA.uri,
     name="consulta",
@@ -82,7 +92,12 @@ LIMITE_MAXIMO = 100
 DIAS_MAXIMO = 3650
 
 
-@mcp.tool(icons=ICONE, meta=_meta_do_cartao(CONSULTA))
+@mcp.tool(
+    title="Resoluções do CFM por tema",
+    annotations=_SOMENTE_LEITURA,
+    icons=ICONE,
+    meta=_meta_do_cartao(CONSULTA),
+)
 async def consultar_resolucao_cfm(
     tema: str,
     apenas_vigentes: bool = True,
@@ -120,7 +135,12 @@ async def consultar_resolucao_cfm(
     )
 
 
-@mcp.tool(icons=ICONE, meta=_meta_do_cartao(MONITOR))
+@mcp.tool(
+    title="Resoluções recentes do CFM",
+    annotations=_SOMENTE_LEITURA,
+    icons=ICONE,
+    meta=_meta_do_cartao(MONITOR),
+)
 async def monitorar_novas_resolucoes(
     dias: Annotated[int, Field(ge=1, le=DIAS_MAXIMO)] = 30,
     filtrar_tema: bool = True,
