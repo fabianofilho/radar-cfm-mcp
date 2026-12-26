@@ -7,8 +7,8 @@ function desenhar(d) {
   if (!d) { raiz.append(cab, el('div', 'vazio', 'Sem dados para mostrar.')); return; }
   cab.append(el('span', 'sub', 'Últimos ' + d.dias + ' dias'));
   raiz.append(cab);
-  if (d.aviso) raiz.append(faixa(d.aviso, 'aviso'));
   var lista = d.resultados || [];
+  if (d.aviso) raiz.append(faixa(avisoParaPessoa(d.aviso, Math.min(lista.length, LIMITE_CARTOES)), 'aviso'));
   var corpo = el('div', 'corpo');
   if (!lista.length) {
     var semData = d.sem_data_publicacao || 0;

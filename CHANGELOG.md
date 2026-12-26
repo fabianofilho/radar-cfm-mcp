@@ -17,6 +17,8 @@ projeto segue versionamento semântico.
 
 ### Corrigido
 
+- O aviso amarelo dos cartões falava com o modelo ("aumente 'limite'", "vigente=true"). Agora o
+  cartão mostra uma frase para quem lê. O texto da resposta das ferramentas não mudou.
 - A coleta tenta de novo (após 5, 15 e 45 s) quando o portal corta a conexão ou responde
   5xx. Antes, uma única falha entre as 246 páginas perdia a varredura inteira.
 

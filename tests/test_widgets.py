@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +14,7 @@ from mcp import Client
 
 from radar_cfm_mcp.mcp_server import server
 from radar_cfm_mcp.mcp_server.capacidades import esconder_o_que_nao_existe
+from radar_cfm_mcp.mcp_server.tools import resolucoes
 from radar_cfm_mcp.mcp_server.widgets import (
     CONSULTA,
     LIMITE_BYTES,
@@ -106,3 +109,49 @@ async def test_ferramenta_continua_devolvendo_o_texto_completo(base: str) -> Non
         dado = json.loads(resposta.content[0].text)
         assert dado == resposta.structured_content
         assert dado["sem_data_publicacao"] == 1
+
+
+# Nome de campo, parâmetro, comando ou valor de código: nada disso serve a quem lê o cartão.
+TERMO_TECNICO = re.compile(r"'\w+'|\w=|\w_\w|cfm-cli|\bsync\b|\bURL\b|parâmetro")
+AVISOS_FIXOS = [valor for nome, valor in vars(resolucoes).items() if nome.startswith("AVISO_")]
+precisa_de_node = pytest.mark.skipif(shutil.which("node") is None, reason="sem node nesta máquina")
+
+
+def _para_pessoa(aviso: str, mostrados: int) -> str:
+    """O aviso como o cartão mostra, pela função que vai dentro do HTML."""
+    funcao = (Path(server.__file__).parent / "widgets" / "avisos.js").read_text(encoding="utf-8")
+    argumentos = f"{json.dumps(aviso)}, {mostrados}"
+    script = f"{funcao}\nprocess.stdout.write(avisoParaPessoa({argumentos}));"
+    return subprocess.run(
+        ["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True
+    ).stdout
+
+
+@precisa_de_node
+@pytest.mark.parametrize("aviso", AVISOS_FIXOS)
+def test_aviso_do_cartao_nao_fala_com_o_modelo(aviso: str) -> None:
+    texto = _para_pessoa(aviso, 1)
+    assert texto and not TERMO_TECNICO.search(texto), texto
+
+
+@precisa_de_node
+async def test_aviso_de_lista_cortada_vira_frase_para_quem_le(base: str) -> None:
+    async with Client(server.mcp) as cliente:
+        resposta = await cliente.call_tool(
+            "consultar_resolucao_cfm",
+            {"tema": "telemedicina serviços", "limite": 1, "apenas_vigentes": False},
+        )
+        aviso = json.loads(resposta.content[0].text)["aviso"]
+        assert "aumente 'limite'" in aviso, "o modelo continua recebendo a instrução dele"
+        texto = _para_pessoa(aviso, 1)
+        assert "e o cartão mostra só a primeira. Para ver mais, é só pedir." in texto
+        assert not TERMO_TECNICO.search(texto), texto
+
+        resposta = await cliente.call_tool(
+            "monitorar_novas_resolucoes", {"dias": 3650, "filtrar_tema": False, "limite": 1}
+        )
+        dado = json.loads(resposta.content[0].text)
+        assert dado["truncado"], "a base de exemplo precisa ter mais de uma no período"
+        texto = _para_pessoa(dado["aviso"], 1)
+        assert "no período, e o cartão mostra só a primeira." in texto
+        assert not TERMO_TECNICO.search(texto), texto

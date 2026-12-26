@@ -7,8 +7,8 @@ function desenhar(d) {
   if (!d) { raiz.append(cab, el('div', 'vazio', 'Sem dados para mostrar.')); return; }
   cab.append(el('span', 'sub', d.tema ? 'Tema: ' + d.tema : ''));
   raiz.append(cab);
-  if (d.aviso) raiz.append(faixa(d.aviso, 'aviso'));
   var lista = d.resultados || [];
+  if (d.aviso) raiz.append(faixa(avisoParaPessoa(d.aviso, Math.min(lista.length, LIMITE_CARTOES)), 'aviso'));
   var corpo = el('div', 'corpo');
   if (!lista.length) corpo.append(el('div', 'vazio', 'Nenhuma resolução casa com este tema na base.'));
   lista.slice(0, LIMITE_CARTOES).forEach(function (r) { corpo.append(cartaoResolucao(r, false)); });
