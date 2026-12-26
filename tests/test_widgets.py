@@ -155,3 +155,19 @@ async def test_aviso_de_lista_cortada_vira_frase_para_quem_le(base: str) -> None
         texto = _para_pessoa(dado["aviso"], 1)
         assert "no período, e o cartão mostra só a primeira." in texto
         assert not TERMO_TECNICO.search(texto), texto
+
+
+async def test_toda_ferramenta_tem_titulo_e_a_marca_de_so_leitura() -> None:
+    async with Client(server.mcp) as cliente:
+        ferramentas = (await cliente.list_tools()).tools
+    assert {f.name for f in ferramentas} == set(CARTOES)
+    for f in ferramentas:
+        assert f.title, f.name
+        assert f.annotations is not None and f.annotations.read_only_hint is True, f.name
+        assert f.annotations.destructive_hint is False, f.name
+
+
+@pytest.mark.parametrize("widget", list(CARTOES.values()))
+def test_cartao_mostra_o_recado_do_conector_unico(widget: Any) -> None:
+    """O iamed-mcp responde {"recado": ...} no convite de plano e com a fonte fora do ar."""
+    assert "if (d.recado)" in html_do_widget(widget)

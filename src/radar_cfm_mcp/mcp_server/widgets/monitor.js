@@ -5,6 +5,7 @@ function desenhar(d) {
   raiz.replaceChildren();
   var cab = cabecalho(TITULO);
   if (!d) { raiz.append(cab, el('div', 'vazio', 'Sem dados para mostrar.')); return; }
+  if (d.recado) { raiz.append(cab, recado(d.recado)); return; }
   cab.append(el('span', 'sub', 'Últimos ' + d.dias + ' dias'));
   raiz.append(cab);
   var lista = d.resultados || [];
