@@ -17,12 +17,12 @@ function desenhar(d) {
       ? 'Nenhuma resolução datada no período, mas ' + semData + ' da base não têm data e ficam fora deste filtro: não sei se saiu alguma, o que não é o mesmo que nada ter sido publicado.'
       : 'Nenhuma resolução datada no período.'));
   }
-  lista.slice(0, LIMITE_CARTOES).forEach(function (r) { corpo.append(cartaoResolucao(r, true)); });
+  emPartes(corpo, lista.slice(0, LIMITE_CARTOES), function (r) { return cartaoResolucao(r, true); });
   raiz.append(corpo);
   var pe = el('div', 'pe');
   pe.append(el('div', 'fonte', FRASE_FONTE));
   var n = typeof d.total === 'number' ? d.total : lista.length;
-  var qtd = 'Mostrando ' + Math.min(lista.length, LIMITE_CARTOES) + ' de ' + n + ' resoluções do período, das mais recentes para trás.';
+  var qtd = 'O cartão traz ' + Math.min(lista.length, LIMITE_CARTOES) + ' de ' + n + ' resoluções do período, das mais recentes para trás.';
   if (lista.length > LIMITE_CARTOES) qtd += ' O texto da resposta traz todas as ' + lista.length + ' retornadas.';
   else if (d.truncado) qtd += ' As demais existem e não estão aqui.';
   pe.append(el('div', '', qtd));
