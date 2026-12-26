@@ -6,9 +6,9 @@ function avisoParaPessoa(aviso, mostrados) {
   var quantos = mostrados === 1 ? 'só a primeira' : 'as ' + mostrados + ' primeiras';
   return [
     [/Casaram (\d+) resoluções e estão aqui .*?aumente 'limite' para ver mais\./,
-     'São $1 resoluções que casam com o tema, e o cartão mostra ' + quantos + '. Para ver mais, é só pedir.'],
+     'São $1 resoluções que casam com o tema, e o cartão traz ' + quantos + '. Para ver mais, é só pedir.'],
     [/Casaram (\d+) resoluções no período e estão aqui .*?encurte 'dias' para ver as demais\./,
-     'São $1 resoluções no período, e o cartão mostra ' + quantos + '. Para ver mais, é só pedir.'],
+     'São $1 resoluções no período, e o cartão traz ' + quantos + '. Para ver mais, é só pedir.'],
     [/A busca casa qualquer palavra do tema.*?'quantas tratam disso'\./,
      'O total conta as resoluções que citam qualquer palavra do tema, mesmo as que não tratam do assunto.'],
     [/Atenção: há resultado com suspensão marcada.*?confirme na URL oficial\./,

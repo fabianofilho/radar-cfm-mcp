@@ -12,12 +12,12 @@ function desenhar(d) {
   if (d.aviso) raiz.append(faixa(avisoParaPessoa(d.aviso, Math.min(lista.length, LIMITE_CARTOES)), 'aviso'));
   var corpo = el('div', 'corpo');
   if (!lista.length) corpo.append(el('div', 'vazio', 'Nenhuma resolução casa com este tema na base.'));
-  lista.slice(0, LIMITE_CARTOES).forEach(function (r) { corpo.append(cartaoResolucao(r, false)); });
+  emPartes(corpo, lista.slice(0, LIMITE_CARTOES), function (r) { return cartaoResolucao(r, false); });
   raiz.append(corpo);
   var pe = el('div', 'pe');
   pe.append(el('div', 'fonte', FRASE_FONTE));
   var n = typeof d.total === 'number' ? d.total : lista.length;
-  var qtd = 'Mostrando ' + Math.min(lista.length, LIMITE_CARTOES) + ' de ' + n + ' resoluções que casam com o tema.';
+  var qtd = 'O cartão traz ' + Math.min(lista.length, LIMITE_CARTOES) + ' de ' + n + ' resoluções que casam com o tema.';
   if (lista.length > LIMITE_CARTOES) qtd += ' O texto da resposta traz todas as ' + lista.length + ' retornadas.';
   else if (d.truncado) qtd += ' As demais existem e não estão aqui.';
   pe.append(el('div', '', qtd));

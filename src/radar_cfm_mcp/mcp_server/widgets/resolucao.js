@@ -21,9 +21,8 @@ function cartaoResolucao(r, compacto) {
   l1.append(el('div', 'nome', 'Resolução CFM nº ' + r.identificador), selo);
   c.append(l1);
   var campos = el('div', 'campos');
-  // Na lista, número e ano já estão no título.
-  [compacto ? null : campo('Número', r.numero), compacto ? null : campo('Ano', r.ano),
-   campo('Publicada em', r.data_publicacao ? dataBR(r.data_publicacao) : 'data não extraída')].forEach(function (n) { if (n) campos.append(n); });
+  // Número e ano já estão no título.
+  campos.append(campo('Publicada em', r.data_publicacao ? dataBR(r.data_publicacao) : 'data não extraída'));
   c.append(campos);
   if (r.ementa) c.append(el('div', 'texto', r.ementa));
   if (r.nota_vigencia) c.append(el('span', 'chip aviso', 'Marcação no portal: ' + r.nota_vigencia));
@@ -36,7 +35,7 @@ function cartaoResolucao(r, compacto) {
     c.append(el('div', 'texto fraco', rev));
   }
   if (!compacto) {
-    if (r.trecho_relevante) c.append(el('div', 'texto fraco', 'Trecho: ' + r.trecho_relevante));
+    if (r.trecho_relevante) c.append(el('div', 'texto fraco trecho', 'Trecho: ' + r.trecho_relevante));
     else if (r.texto_completo_disponivel === false) c.append(el('span', 'chip', 'O texto integral não foi baixado: a busca viu só a ementa. Abra a fonte antes de afirmar o que a norma diz.'));
     else c.append(el('span', 'chip', 'O termo não aparece no texto, mas isso não prova que a norma não trate do assunto.'));
   }
