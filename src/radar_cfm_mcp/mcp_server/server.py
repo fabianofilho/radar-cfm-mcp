@@ -110,15 +110,15 @@ async def consultar_resolucao_cfm(
     revogadas vêm com vigente=false e o número da que as substituiu.
 
     A resposta traz `total` (quantas casam na base) e `retornados` (quantas
-    vieram). Com `truncado=true`, não conclua "só existem N resoluções sobre
-    isso": aumente `limite`.
+    vieram). Com `truncado=true`, há mais resoluções sobre o tema além das
+    devolvidas, e um `limite` maior as traz.
 
     `trecho_relevante=null` significa que o termo não aparece no texto, e não
     que a norma não trate do assunto. Nesse caso a resolução casou pela ementa
-    ou pelo índice, então abra a URL antes de afirmar qualquer coisa.
+    ou pelo índice, e o conteúdo dela está na URL.
 
-    Nunca trate um trecho como "a posição do CFM" sem abrir a fonte: a ementa e
-    o link vêm justamente para isso.
+    Um trecho não equivale à posição do CFM: ela está no texto integral, no link
+    que acompanha cada resolução.
 
     Args:
         tema: assunto a buscar, por exemplo "telemedicina" ou "inteligência artificial".
