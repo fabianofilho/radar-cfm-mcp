@@ -16,6 +16,7 @@ from radar_cfm_mcp.config import Config, carregar_config
 from radar_cfm_mcp.mcp_server.capacidades import esconder_o_que_nao_existe
 from radar_cfm_mcp.mcp_server.limite import LimitadorPorOrigem, origem_da_requisicao
 from radar_cfm_mcp.mcp_server.login import LoginSupabase
+from radar_cfm_mcp.mcp_server.servico import AcessoDeServico
 from radar_cfm_mcp.mcp_server.tools.resolucoes import RespostaConsulta, RespostaMonitoramento
 from radar_cfm_mcp.mcp_server.tools.resolucoes import (
     consultar_resolucao_cfm as _consultar_resolucao_cfm,
@@ -256,7 +257,15 @@ def _app_http(config: Config) -> Any:
             emissores=config.mcp_login_emissores or None,
             auth_publica=config.mcp_login_auth_publica or None,
         )
-        app = login.proteger(app)
+        aberto, app = app, login.proteger(app)
+        if config.mcp_servico_chave_publica:
+            servico = AcessoDeServico(
+                chave_publica=config.mcp_servico_chave_publica,
+                recurso=config.mcp_login_recurso,
+                limite_por_usuario=config.mcp_login_limite_por_usuario,
+            )
+            app = servico.proteger(aberto, app)
+            logger.info("acesso do app ligado, recurso %s", config.mcp_login_recurso)
         logger.info(
             "login ligado: plano %s ou acima, recurso %s",
             config.mcp_login_plano_minimo,
