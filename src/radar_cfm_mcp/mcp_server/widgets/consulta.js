@@ -12,7 +12,7 @@ function desenhar(d) {
   if (d.aviso) raiz.append(faixa(avisoParaPessoa(d.aviso, Math.min(lista.length, LIMITE_CARTOES)), 'aviso'));
   var corpo = el('div', 'corpo');
   if (!lista.length) corpo.append(el('div', 'vazio', 'Nenhuma resolução casa com este tema na base.'));
-  emPartes(corpo, lista.slice(0, LIMITE_CARTOES), function (r) { return cartaoResolucao(r, false); });
+  emPartes(corpo, lista.slice(0, LIMITE_CARTOES), function (r) { return cartaoResolucao(r, false, r === lista[0]); });
   raiz.append(corpo);
   var pe = el('div', 'pe');
   pe.append(el('div', 'fonte', FRASE_FONTE));
