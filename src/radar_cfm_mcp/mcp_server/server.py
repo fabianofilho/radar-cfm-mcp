@@ -103,6 +103,7 @@ async def consultar_resolucao_cfm(
     tema: str,
     apenas_vigentes: bool = True,
     limite: Annotated[int, Field(ge=1, le=LIMITE_MAXIMO)] = 10,
+    detalhe: Annotated[str | None, Field(max_length=200)] = None,
 ) -> RespostaConsulta:
     """Consulta resoluções do CFM relacionadas a um tema.
 
@@ -126,6 +127,9 @@ async def consultar_resolucao_cfm(
         apenas_vigentes: quando True, omite as resoluções já revogadas.
         limite: quantas resoluções trazer, no máximo 100. Aumente para ver além das
             mais relevantes.
+        detalhe: o ponto da norma que interessa, em poucas palavras, por exemplo
+            "consulta presencial intervalo". Com ele, as 10 primeiras resoluções trazem em
+            `artigos` os artigos que mais tratam desse ponto, quando a base tem o texto.
     """
     config = carregar_config()
     return await _consultar_resolucao_cfm(
@@ -133,6 +137,7 @@ async def consultar_resolucao_cfm(
         caminho_db=str(config.duckdb_path),
         apenas_vigentes=apenas_vigentes,
         limite=limite,
+        detalhe=detalhe,
     )
 
 
