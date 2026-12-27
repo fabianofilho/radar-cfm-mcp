@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 from collections.abc import Callable
 from datetime import date
+from itertools import pairwise
 from typing import Any
 
 import duckdb
@@ -86,6 +88,14 @@ class ResolucaoCFM(BaseModel):
             "for false, o texto integral não foi baixado e a busca viu só a ementa; "
             "se for true, o termo não aparece no texto. Em nenhum dos casos conclua "
             "que a norma não trata do assunto, abra a URL de origem."
+        ),
+    )
+    artigos: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Só com 'detalhe': os artigos da norma que mais tratam dele, na ordem do texto, "
+            "cada um cortado se for longo. Não é o texto inteiro. Vazia quando a base não "
+            "tem o texto integral ou nenhum artigo toca no detalhe."
         ),
     )
     vigente: bool = Field(
@@ -251,7 +261,42 @@ def _trecho(texto: str | None, termo: str, *, janela: int = 260) -> str | None:
     return f"{prefixo}{texto[inicio:fim].strip()}{sufixo}"
 
 
-def _para_modelo(linha: dict[str, Any], termo: str | None = None) -> ResolucaoCFM:
+_INICIO_DE_ARTIGO = re.compile(r"^[ \t]*art(?:igo|\.)?[ \t]*\d+", re.IGNORECASE | re.MULTILINE)
+MAX_ARTIGOS = 4
+MAX_CARACTERES_DO_ARTIGO = 1_200
+# Teto da resposta: com limite=100, artigo em todas passaria de 400 KB.
+NORMAS_COM_ARTIGOS = 10
+
+
+def _artigos(texto: str | None, detalhe: str) -> list[str]:
+    """Os artigos que mais tratam do detalhe, na ordem em que a norma os traz.
+
+    O artigo é a unidade certa de citação: o trecho por janela corta no meio da frase e
+    pode perder o "salvo" ou o "vedado". Palavra que está em quase todo artigo pesa pouco,
+    senão "médico" escolheria qualquer um.
+    """
+    radicais = _radicais(detalhe)
+    if not texto or not radicais:
+        return []
+    inicios = [m.start() for m in _INICIO_DE_ARTIGO.finditer(texto)]
+    artigos = []
+    for inicio, fim in pairwise([*inicios, len(texto)]):
+        inteiro = re.sub(r"\s+", " ", texto[inicio:fim]).strip()
+        # Depois do último artigo vêm assinatura e exposição de motivos: o corte as deixa fora.
+        cortado = inteiro[:MAX_CARACTERES_DO_ARTIGO].rstrip()
+        artigos.append(cortado + "..." if len(cortado) < len(inteiro) else cortado)
+    presentes = [{r for r in radicais if r in a.lower()} for a in artigos]
+    peso = {
+        r: math.log(1 + len(artigos) / n) for r in radicais if (n := sum(r in p for p in presentes))
+    }
+    notas = [sum(peso[r] for r in p) for p in presentes]
+    melhores = sorted((i for i, n in enumerate(notas) if n), key=lambda i: (-notas[i], i))
+    return [artigos[i] for i in sorted(melhores[:MAX_ARTIGOS])]
+
+
+def _para_modelo(
+    linha: dict[str, Any], termo: str | None = None, detalhe: str | None = None
+) -> ResolucaoCFM:
     texto = linha.get("texto_completo")
     # Lido da ementa a cada resposta, e não de coluna: assim vale na base que ja
     # existe, sem esperar a próxima coleta.
@@ -263,6 +308,7 @@ def _para_modelo(linha: dict[str, Any], termo: str | None = None) -> ResolucaoCF
         data_publicacao=linha.get("data_publicacao"),
         ementa=linha.get("ementa") or None,
         trecho_relevante=_trecho(texto, termo) if termo else None,
+        artigos=_artigos(texto, detalhe) if detalhe else [],
         vigente=bool(linha.get("vigente", True)),
         revogada_por_confere=linha.get("revogada_por_confere"),
         revogada_por_provavel=linha.get("revogada_por_provavel"),
@@ -308,6 +354,7 @@ async def consultar_resolucao_cfm(
     caminho_db: str,
     limite: int = 10,
     apenas_vigentes: bool = True,
+    detalhe: str | None = None,
 ) -> RespostaConsulta:
     """Resoluções relacionadas ao tema, mais relevantes primeiro."""
     if not tema.strip():
@@ -349,7 +396,10 @@ async def consultar_resolucao_cfm(
         avisos.append(AVISO_BUSCA_POR_PALAVRA)
     if linhas and not any(linha.get("texto_completo") for linha in linhas):
         avisos.append(AVISO_SO_EMENTA)
-    resultados = [_para_modelo(linha, tema) for linha in linhas]
+    resultados = [
+        _para_modelo(linha, tema, detalhe if posicao < NORMAS_COM_ARTIGOS else None)
+        for posicao, linha in enumerate(linhas)
+    ]
     if any(r.suspensa for r in resultados):
         avisos.append(AVISO_SUSPENSA)
     if endereco is not None and resultados:
